@@ -1,7 +1,7 @@
 #Room monitor
 
 #Concept 
-A room monitor that measures temperature, humidity, CO2 levels and light level using sensors connected to an Arduino. It displays live readings and statistics on a Node-RED dashboard. It also includes a wake alarm that can be turned off with a button.
+A room monitor that measures temperature, humidity, light level and IR inputs from a remote using sensors connected to an Arduino. It displays live readings and statistics on a Node-RED dashboard. It also includes a buzzer alarm that warns when temperature goes above a set threshold.
 
 #Tier
 Tier 2
@@ -26,4 +26,3 @@ Tier 2
 -Temperature: Useful to improve comfortability in the room, when to turn on/off the heating.
 -Humidity: Useful to know for comfortability, if its too high you can correct it by open a window.
 -Light level: Useful for checking brightness before sleeping. Also useful for knowing when natural light levels are too low for reading and and artifial light is needed.
--CO2 levels: Useful to check whether the room needs ventilation.
