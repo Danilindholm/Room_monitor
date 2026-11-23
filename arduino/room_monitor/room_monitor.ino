@@ -8,7 +8,7 @@
 
 DHT dht(DHTPIN, DHTTYPE);
 
-//Time between sensor Readings
+//Time between sensor and component Readings
 const unsigned long readingInterval = 2000;
 unsigned long previousReadingTime = 0;
 
@@ -20,6 +20,7 @@ float lightPercent = 0;
 float temperatureThreshold = 20.0;
 bool buzzerEnabled = true;
 
+//Initializing
 void setup() {
   Serial.begin(9600);
 
@@ -27,6 +28,7 @@ void setup() {
   setupComponents();
 }
 
+//Repeat this functions
 void loop() {
   unsigned long currentTime = millis();
 
@@ -40,6 +42,7 @@ void loop() {
   checkRemote();
 }
 
+//Setting up the sensors
 void setupSensors() {
   dht.begin();
 
@@ -48,11 +51,13 @@ void setupSensors() {
   IrReceiver.begin(IRPIN);
 }
 
+//Setting up the components
 void setupComponents() {
   pinMode(BUZZERPIN, OUTPUT);
   digitalWrite(BUZZERPIN, LOW);
 }
 
+//Function that repeats every two seconds to get humidity, temperature and light
 void readSensors() {
   humidity = dht.readHumidity();
   temperature = dht.readTemperature();
@@ -61,11 +66,13 @@ void readSensors() {
   lightPercent = 100.0 - (lightValue / 1023.0 * 100.0);
 }
 
+//Function that checks the input received from the IR Remote
 void checkRemote() {
   if (IrReceiver.decode()) {
+    //checks if the signals comes from the remote, otherwise ignore
     if (IrReceiver.decodedIRData.protocol != UNKNOWN) {
       long command = IrReceiver.decodedIRData.command;
-
+      //checks what button was pressed and it only allows the first press to change the buzzer status
       if (command == 0x45 && !(IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT)) {
         buzzerEnabled = !buzzerEnabled;
         updateBuzzer();
@@ -78,7 +85,7 @@ void checkRemote() {
     IrReceiver.resume();
   }
 }
-
+//checks temperataure and if its currently allowed to make sounds
 void updateBuzzer() {
   if (buzzerEnabled &&
       !isnan(temperature) &&
@@ -89,6 +96,7 @@ void updateBuzzer() {
   }
 }
 
+//Prints various values on console to check if everything is working
 void printReadings() {
   if (isnan(humidity) || isnan(temperature)) {
     Serial.print("DHT sensor reading failed");
