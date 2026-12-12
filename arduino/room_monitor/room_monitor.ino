@@ -17,8 +17,14 @@ float humidity = NAN;
 float temperature = NAN;
 int lightValue = 0;
 float lightPercent = 0;
-float temperatureThreshold = 20.0;
+float temperatureThreshold = 27.0;
 bool buzzerEnabled = true;
+bool buzzerSounding = false;
+
+// Holds an incoming threshold command from Node-RED.
+char serialBuffer[32];
+byte serialIndex = 0;
+bool serialOverflow = false;
 
 //Initializing
 void setup() {
@@ -40,6 +46,7 @@ void loop() {
       printReadings();
   }
   checkRemote();
+  checkSerialCommands();
 }
 
 //Setting up the sensors
@@ -77,9 +84,6 @@ void checkRemote() {
         buzzerEnabled = !buzzerEnabled;
         updateBuzzer();
       }
-
-      // Show the code of the button that was pressed.
-      Serial.println(command, HEX);
     }
 
     IrReceiver.resume();
@@ -87,33 +91,90 @@ void checkRemote() {
 }
 //checks temperataure and if its currently allowed to make sounds
 void updateBuzzer() {
-  if (buzzerEnabled &&
-      !isnan(temperature) &&
-      temperature > temperatureThreshold) {
-    digitalWrite(BUZZERPIN, HIGH);
-  } else {
-    digitalWrite(BUZZERPIN, LOW);
-  }
+  buzzerSounding =
+    buzzerEnabled &&
+    !isnan(temperature) &&
+    temperature > temperatureThreshold;
+
+  digitalWrite(BUZZERPIN, buzzerSounding ? HIGH : LOW);
 }
 
 //Prints various values on console to check if everything is working
 void printReadings() {
-  if (isnan(humidity) || isnan(temperature)) {
-    Serial.print("DHT sensor reading failed");
-  } else {
-    Serial.print("Humidity: ");
-    Serial.print(humidity);
-    Serial.print(" %\t");
-
-    Serial.print("Temperature: ");
-    Serial.print(temperature);
-    Serial.print(" C");
+  // Don't send a sensor message if the DHT reading failed.
+  if (isnan(temperature) || isnan(humidity)) {
+    return;
   }
 
-  Serial.print("\tLight raw: ");
+  // Send one complete JSON object followed by a new line.
+  Serial.print("{\"temperature\":");
+  Serial.print(temperature);
+
+  Serial.print(",\"humidity\":");
+  Serial.print(humidity);
+
+  Serial.print(",\"lightRaw\":");
   Serial.print(lightValue);
 
-  Serial.print("\tLight: ");
+  Serial.print(",\"lightPercent\":");
   Serial.print(lightPercent);
-  Serial.println(" %");
+
+  Serial.print(",\"alarmEnabled\":");
+  Serial.print(buzzerEnabled ? "true" : "false");
+
+  Serial.print(",\"buzzerSounding\":");
+  Serial.print(buzzerSounding ? "true" : "false");
+
+  Serial.print(",\"threshold\":");
+  Serial.print(temperatureThreshold);
+
+  Serial.println("}");
+}
+
+// Receive commands without waiting for a complete line.
+void checkSerialCommands() {
+  while (Serial.available() > 0) {
+    char incoming = Serial.read();
+
+    if (incoming == '\n') {
+      if (!serialOverflow) {
+        serialBuffer[serialIndex] = '\0';
+        processSerialCommand(serialBuffer);
+      }
+
+      serialIndex = 0;
+      serialOverflow = false;
+    }
+    else if (incoming != '\r') {
+      if (serialIndex < sizeof(serialBuffer) - 1 && !serialOverflow) {
+        serialBuffer[serialIndex++] = incoming;
+      }
+      else {
+        // Ignore a command that is too long.
+        serialOverflow = true;
+      }
+    }
+  }
+}
+
+// Accept commands such as T:27
+void processSerialCommand(char command[]) {
+  if (command[0] != 'T' || command[1] != ':') {
+    return;
+  }
+
+  char *endPointer;
+  float newThreshold = strtof(command + 2, &endPointer);
+
+  // Reject empty values, extra characters and values outside the slider range.
+  if (endPointer == command + 2 ||
+      *endPointer != '\0' ||
+      isnan(newThreshold) ||
+      newThreshold < 15 ||
+      newThreshold > 40) {
+    return;
+  }
+
+  temperatureThreshold = newThreshold;
+  updateBuzzer();
 }

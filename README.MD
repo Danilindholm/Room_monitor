@@ -26,3 +26,6 @@ Tier 2
 -Temperature: Useful to improve comfortability in the room, when to turn on/off the heating.
 -Humidity: Useful to know for comfortability, if its too high you can correct it by open a window.
 -Light level: Useful for checking brightness before sleeping. Also useful for knowing when natural light levels are too low for reading and and artifial light is needed.
+
+#Bibliography
+https://docs.arduino.cc/language-reference/#functions
