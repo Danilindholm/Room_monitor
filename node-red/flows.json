@@ -17,7 +17,8 @@
         "y": 240,
         "wires": [
             [
-                "2b4a3f3749425504"
+                "2b4a3f3749425504",
+                "516f687351d10d39"
             ]
         ]
     },
@@ -27,7 +28,7 @@
         "z": "cb300b9dca6734ad",
         "name": "",
         "group": "4a1ca5fa1b718389",
-        "order": 0,
+        "order": 1,
         "width": 0,
         "height": 0,
         "gtype": "gage",
@@ -54,7 +55,7 @@
         "type": "function",
         "z": "cb300b9dca6734ad",
         "name": "Validate and split readings",
-        "func": "let data;\n\ntry {\n    data = JSON.parse(String(msg.payload).trim());\n} catch (error) {\n    // Ignore messages that aren't valid JSON.\n    return null;\n}\n\n// Check that every expected field has the correct type.\nif (\n    data === null ||\n    typeof data !== \"object\" ||\n    Array.isArray(data) ||\n    !Number.isFinite(data.temperature) ||\n    !Number.isFinite(data.humidity) ||\n    !Number.isInteger(data.lightRaw) ||\n    !Number.isFinite(data.lightPercent) ||\n    typeof data.alarmEnabled !== \"boolean\" ||\n    typeof data.buzzerSounding !== \"boolean\" ||\n    !Number.isFinite(data.threshold)\n) {\n    return null;\n}\n\n// Reject values outside the expected ranges.\nif (\n    data.temperature < 0 || data.temperature > 50 ||\n    data.humidity < 0 || data.humidity > 100 ||\n    data.lightRaw < 0 || data.lightRaw > 1023 ||\n    data.lightPercent < 0 || data.lightPercent > 100 ||\n    data.threshold < 15 || data.threshold > 40\n) {\n    return null;\n}\n\n// Keep track of the lowest and highest valid temperature\n// since Node-RED started or this function was redeployed.\nlet minimum = context.get(\"minimum\");\nlet maximum = context.get(\"maximum\");\n\nif (minimum === undefined || data.temperature < minimum) {\n    minimum = data.temperature;\n}\n\nif (maximum === undefined || data.temperature > maximum) {\n    maximum = data.temperature;\n}\n\ncontext.set(\"minimum\", minimum);\ncontext.set(\"maximum\", maximum);\n\nlet alarmStatus = data.alarmEnabled\n    ? \"Enabled\"\n    : \"Disabled\";\n\nlet temperatureAlert = data.temperature > data.threshold\n    ? \"⚠ Temperature above threshold\"\n    : \"Temperature below threshold\";\n\nlet buzzerStatus = data.buzzerSounding\n    ? \"ON — sounding\"\n    : \"OFF — not sounding\";\n\nreturn [\n    { payload: data.temperature, topic: \"Temperature\" },\n    { payload: data.humidity, topic: \"Humidity\" },\n    { payload: data.lightPercent, topic: \"Light\" },\n    { payload: data.lightRaw },\n    { payload: alarmStatus },\n    { payload: buzzerStatus + \" | \" + temperatureAlert },\n    { payload: minimum },\n    { payload: maximum },\n    { payload: data.threshold }\n];",
+        "func": "const message = String(msg.payload).trim();\n\nconst pattern = /^\\{\"temperature\":-?\\d+(\\.\\d+)?,\"humidity\":\\d+(\\.\\d+)?,\"lightRaw\":\\d+,\"lightPercent\":\\d+(\\.\\d+)?,\"alarmEnabled\":(true|false),\"buzzerSounding\":(true|false),\"threshold\":\\d+(\\.\\d+)?\\}$/;\n\nif (!pattern.test(message)) {\n    // Ignore messages that don't match the expected format.\n    return null;\n}\n\nlet data;\n\ntry {\n    data = JSON.parse(String(msg.payload).trim());\n} catch (error) {\n    // Ignore messages that aren't valid JSON.\n    return null;\n}\n\n// Check that every expected field has the correct type.\nif (\n    data === null ||\n    typeof data !== \"object\" ||\n    Array.isArray(data) ||\n    !Number.isFinite(data.temperature) ||\n    !Number.isFinite(data.humidity) ||\n    !Number.isInteger(data.lightRaw) ||\n    !Number.isFinite(data.lightPercent) ||\n    typeof data.alarmEnabled !== \"boolean\" ||\n    typeof data.buzzerSounding !== \"boolean\" ||\n    !Number.isFinite(data.threshold)\n) {\n    return null;\n}\n\n// Reject values outside the expected ranges.\nif (\n    data.temperature < 0 || data.temperature > 50 ||\n    data.humidity < 0 || data.humidity > 100 ||\n    data.lightRaw < 0 || data.lightRaw > 1023 ||\n    data.lightPercent < 0 || data.lightPercent > 100 ||\n    data.threshold < 15 || data.threshold > 40\n) {\n    return null;\n}\n\n// Keep track of the lowest and highest valid temperature\n// since Node-RED started or this function was redeployed.\nlet minimum = context.get(\"minimum\");\nlet maximum = context.get(\"maximum\");\n\nif (minimum === undefined || data.temperature < minimum) {\n    minimum = data.temperature;\n}\n\nif (maximum === undefined || data.temperature > maximum) {\n    maximum = data.temperature;\n}\n\ncontext.set(\"minimum\", minimum);\ncontext.set(\"maximum\", maximum);\n\nlet alarmStatus = data.alarmEnabled\n    ? \"Enabled\"\n    : \"Disabled\";\n\nlet temperatureAlert = data.temperature > data.threshold\n    ? \"⚠ Temperature above threshold\"\n    : \"Temperature below threshold\";\n\nlet buzzerStatus = data.buzzerSounding\n    ? \"ON — sounding\"\n    : \"OFF — not sounding\";\n\nreturn [\n    { payload: data.temperature, topic: \"Temperature\" },\n    { payload: data.humidity, topic: \"Humidity\" },\n    { payload: data.lightPercent, topic: \"Light\" },\n    { payload: data.lightRaw },\n    { payload: alarmStatus },\n    { payload: buzzerStatus + \" | \" + temperatureAlert },\n    { payload: minimum },\n    { payload: maximum },\n    { payload: data.threshold }\n];",
         "outputs": 9,
         "timeout": 0,
         "noerr": 0,
@@ -66,19 +67,23 @@
         "wires": [
             [
                 "4940ddc2cb0ba5ec",
-                "30d42e030dd2e9fb"
+                "5226e8c831bc9b9e"
             ],
             [
-                "81d3ddd615b0d7e5"
+                "81d3ddd615b0d7e5",
+                "54eae3157035f834"
             ],
             [
-                "40df69ca98d41296"
+                "40df69ca98d41296",
+                "08db2fe5dae04d79"
             ],
             [
                 "68641675ba813db4"
             ],
             [
-                "d240f5f28ac4e7e4"
+                "d240f5f28ac4e7e4",
+                "8ae8310b465448fb",
+                "2fe29fc15f14500d"
             ],
             [
                 "313933eda0e1dd7c"
@@ -100,7 +105,7 @@
         "z": "cb300b9dca6734ad",
         "name": "",
         "group": "0991f947ec4a3308",
-        "order": 0,
+        "order": 1,
         "width": 0,
         "height": 0,
         "gtype": "gage",
@@ -128,7 +133,7 @@
         "z": "cb300b9dca6734ad",
         "name": "",
         "group": "88f7238b80ff71a7",
-        "order": 0,
+        "order": 1,
         "width": 0,
         "height": 0,
         "gtype": "gage",
@@ -151,55 +156,11 @@
         "wires": []
     },
     {
-        "id": "30d42e030dd2e9fb",
-        "type": "ui_chart",
-        "z": "cb300b9dca6734ad",
-        "name": "",
-        "group": "4a1ca5fa1b718389",
-        "order": 0,
-        "width": 0,
-        "height": 0,
-        "label": "\tTemperature history",
-        "chartType": "line",
-        "legend": "false",
-        "xformat": "HH:mm:ss",
-        "interpolate": "linear",
-        "nodata": "",
-        "dot": false,
-        "ymin": "",
-        "ymax": "",
-        "removeOlder": 1,
-        "removeOlderPoints": "",
-        "removeOlderUnit": "3600",
-        "cutout": 0,
-        "useOneColor": false,
-        "useUTC": false,
-        "colors": [
-            "#1f77b4",
-            "#aec7e8",
-            "#ff7f0e",
-            "#2ca02c",
-            "#98df8a",
-            "#d62728",
-            "#ff9896",
-            "#9467bd",
-            "#c5b0d5"
-        ],
-        "outputs": 1,
-        "useDifferentColor": false,
-        "className": "",
-        "x": 840,
-        "y": 60,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "68641675ba813db4",
         "type": "ui_text",
         "z": "cb300b9dca6734ad",
         "group": "88f7238b80ff71a7",
-        "order": 1,
+        "order": 3,
         "width": 0,
         "height": 0,
         "name": "",
@@ -262,7 +223,7 @@
         "type": "ui_text",
         "z": "cb300b9dca6734ad",
         "group": "4a1ca5fa1b718389",
-        "order": 2,
+        "order": 3,
         "width": 0,
         "height": 0,
         "name": "",
@@ -283,7 +244,7 @@
         "type": "ui_text",
         "z": "cb300b9dca6734ad",
         "group": "4a1ca5fa1b718389",
-        "order": 3,
+        "order": 4,
         "width": 0,
         "height": 0,
         "name": "",
@@ -321,46 +282,19 @@
         "wires": []
     },
     {
-        "id": "b5351d1fc645cffd",
-        "type": "ui_slider",
-        "z": "cb300b9dca6734ad",
-        "name": "",
-        "label": "Alarm temperature threshold",
-        "tooltip": "",
-        "group": "badeaa7c1c7ebdc0",
-        "order": 0,
-        "width": 0,
-        "height": 0,
-        "passthru": true,
-        "outs": "all",
-        "topic": "topic",
-        "topicType": "msg",
-        "min": "10",
-        "max": "40",
-        "step": 1,
-        "className": "",
-        "x": 960,
-        "y": 480,
-        "wires": [
-            [
-                "fe8716eff590bd85"
-            ]
-        ]
-    },
-    {
         "id": "fe8716eff590bd85",
         "type": "function",
         "z": "cb300b9dca6734ad",
         "name": "Create threshold command",
-        "func": "let threshold = Number(msg.payload);\n\nif (!Number.isFinite(threshold) || threshold < 10 || threshold > 40) {\n    return null;\n}\n\nmsg.payload = \"T:\" + threshold + \"\\n\";\nreturn msg;",
+        "func": "// Convert the slider value to text so the regex can check it.\nlet input = String(msg.payload).trim();\n\n// Accept whole numbers from 10 to 40.\nconst thresholdPattern = /^(?:[1-3][0-9]|40)$/;\n\n// Ignore the message if it doesn't match.\nif (!thresholdPattern.test(input)) {\n    return null;\n}\n\n// Create the command the Arduino expects.\nmsg.payload = \"T:\" + input + \"\\n\";\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 820,
-        "y": 620,
+        "x": 780,
+        "y": 760,
         "wires": [
             [
                 "dc982c73a4896117"
@@ -373,8 +307,213 @@
         "z": "cb300b9dca6734ad",
         "name": "Node-RED output",
         "serial": "6e40dfcff656ca42",
-        "x": 590,
-        "y": 700,
+        "x": 1030,
+        "y": 760,
+        "wires": []
+    },
+    {
+        "id": "9b230de4d989e169",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "3c0906b378a29704",
+        "name": "Temperature slider",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "format": "<div class=\"temperature-control\">\n  <div class=\"temperature-title\">Alarm temperature</div>\n\n  <div class=\"slider-row\">\n    <span>10 °C</span>\n\n    <input\n      type=\"range\"\n      min=\"10\"\n      max=\"40\"\n      step=\"1\"\n      ng-model=\"selectedTemperature\"\n      ng-init=\"selectedTemperature = 27\"\n      ng-change=\"send({payload: selectedTemperature})\"\n    >\n\n    <span>40 °C</span>\n  </div>\n\n  <div class=\"selected-value\">\n    Selected: {{selectedTemperature}} °C\n  </div>\n</div>\n",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "temperature-slider",
+        "x": 410,
+        "y": 760,
+        "wires": [
+            [
+                "fe8716eff590bd85"
+            ]
+        ]
+    },
+    {
+        "id": "f6fa17f3db384c08",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "",
+        "name": "Dashboard CSS",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "format": "<style>\n    .temperature-slider .temperature-control {\n        padding: 12px;\n    }\n\n    .temperature-slider .temperature-title {\n        font-size: 18px;\n        font-weight: bold;\n        margin-bottom: 15px;\n    }\n\n    .temperature-slider .slider-row {\n        display: flex;\n        align-items: center;\n        gap: 12px;\n    }\n\n    .temperature-slider .slider-row input {\n        flex: 1;\n        min-width: 0;\n        accent-color: #078ac2;\n    }\n\n    .temperature-slider .selected-value {\n        text-align: center;\n        margin-top: 12px;\n        font-weight: bold;\n        font-size: 18px;\n    }\n    /* Dark mode dashboard background */\n    html.room-dark,\n    html.room-dark body,\n    html.room-dark md-content {\n    background-color: #121212 !important;\n    color: #f2f2f2 !important;\n    }\n    \n    /* Dashboard groups and widget cards */\n    html.room-dark md-card,\n    html.room-dark .nr-dashboard-cardcontainer {\n    background-color: #242424 !important;\n    color: #f2f2f2 !important;\n    }\n    \n    /* Dashboard labels and text */\n    html.room-dark .nr-dashboard-theme,\n    html.room-dark .nr-dashboard-theme md-card {\n    color: #f2f2f2;\n    }\n    \n    /* Dark mode switch layout */\n    .room-theme-control {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    padding: 12px;\n    }\n    \n    .room-theme-control button {\n    padding: 8px 14px;\n    border: 0;\n    border-radius: 6px;\n    background: #078ac2;\n    color: white;\n    cursor: pointer;\n    }\n    html:not(.room-dark) md-content,\n    html:not(.room-dark) md-card {\n    color: #000000 !important;\n    }\n    \n    /* Text in dark mode */\n    html.room-dark md-content,\n    html.room-dark md-card {\n    color: #ffffff !important;\n    }\n    /* Group headings */\n    html.room-dark .nr-dashboard-cardtitle {\n    background-color: #242424 !important;\n    color: #ffffff !important;\n    }\n    \n    html:not(.room-dark) .nr-dashboard-cardtitle {\n    background-color: #ffffff !important;\n    color: #000000 !important;\n    }\n    \n    /* Gauge numbers, units and scale labels */\n    html.room-dark .nr-dashboard-gauge svg text {\n    fill: #ffffff !important;\n    }\n    /* Darken the area around group titles */\n    html.room-dark .nr-dashboard-cardpanel {\n    background-color: #242424 !important;\n    border-color: #242424 !important;\n    }\n    /* Custom temperature chart: light mode */\n    .room-chart {\n    padding: 10px;\n    color: #222222;\n    background-color: #ffffff;\n    border-radius: 8px;\n    }\n\n    .room-chart-title {\n    font-size: 18px;\n    font-weight: bold;\n    text-align: center;\n    margin-bottom: 8px;\n    }\n\n    .room-chart-svg {\n    display: block;\n    width: 100%;\n    height: auto;\n    }\n\n    .room-chart-label {\n    fill: #333333;\n    font-size: 12px;\n    }\n\n    .room-chart-grid {\n    stroke: #dddddd;\n    stroke-width: 1;\n    }\n\n    .room-chart-line {\n    fill: none;\n    stroke: #078ac2;\n    stroke-width: 3;\n    stroke-linejoin: round;\n    stroke-linecap: round;\n    }\n\n    .room-chart-note,\n    .room-chart-empty {\n    font-size: 12px;\n    text-align: center;\n    opacity: 0.8;\n    }\n\n    /* Custom temperature chart: dark mode */\n    html.room-dark .room-chart {\n    color: #ffffff;\n    background-color: #242424;\n    }\n\n    html.room-dark .room-chart-label {\n    fill: #eeeeee;\n    }\n\n    html.room-dark .room-chart-grid {\n    stroke: #555555;\n    }\n\n    html.room-dark .room-chart-line {\n    stroke: #46b7ed;\n    }\n    \n    /* Darken the top bar when dark mode is enabled */\n    html.room-dark md-toolbar {\n    background-color: #303030 !important;\n    color: #ffffff !important;\n    }\n    /* Side menu background in dark mode */\n    html.room-dark md-sidenav,\n    html.room-dark md-sidenav md-content {\n    background-color: #242424 !important;\n    color: #ffffff !important;\n    }\n    \n    /* Menu item text and icons */\n    html.room-dark md-sidenav .md-button,\n    html.room-dark md-sidenav md-icon {\n    color: #ffffff !important;\n    fill: #ffffff !important;\n    }\n    \n    /* Highlight the item under the pointer */\n    html.room-dark md-sidenav .md-button:hover {\n    background-color: #3a3a3a !important;\n    }\n    \n    /* Selected menu item */\n    html.room-dark md-sidenav .md-button.active {\n    background-color: #3a3a3a !important;\n    }\n\n    /* Side menu labels and icons in dark mode */\n    html.room-dark md-sidenav a,\n    html.room-dark md-sidenav a *,\n    html.room-dark md-sidenav md-icon {\n    color: #ffffff !important;\n    fill: #ffffff !important;\n    }\n    \n    /* Menu text and icons in dark mode */\n    html.room-dark md-sidenav md-list-item,\n    html.room-dark md-sidenav md-list-item *,\n    html.room-dark md-sidenav md-list-item .material-icons {\n    color: #ffffff !important;\n    fill: #ffffff !important;\n    }\n    /* Small spinner shown while waiting for the Arduino */\n    .alarm-spinner {\n    display: inline-block;\n    width: 12px;\n    height: 12px;\n    margin-right: 6px;\n    vertical-align: middle;\n    border: 2px solid rgba(255, 255, 255, 0.4);\n    border-top-color: #ffffff;\n    border-radius: 50%;\n    animation: alarm-spin 0.8s linear infinite;\n    }\n    \n    @keyframes alarm-spin {\n    to {\n    transform: rotate(360deg);\n    }\n    }\n    \n    .alarm-message {\n    padding: 0 12px 12px;\n    font-size: 13px;\n    }\n    \n</style>\n<script>\n    try {\n    if (localStorage.getItem(\"roomMonitorDarkMode\") === \"on\") {\n      document.documentElement.classList.add(\"room-dark\");\n    } else {\n      document.documentElement.classList.remove(\"room-dark\");\n    }\n  } catch (error) {\n    console.log(\"Could not load the saved theme setting.\");\n  }\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "global",
+        "className": "",
+        "x": 100,
+        "y": 580,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "f36533feaad11f67",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "140cd62991a00e68",
+        "name": "Dark Mode",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "format": "<div class=\"room-theme-control\">\n    <span>Dark mode</span>\n\n    <button\n    type=\"button\"\n    ng-click=\"toggleDarkMode()\">\n    {{ darkMode ? \"On\" : \"Off\" }}\n  </button>\n</div>\n\n<script>\n    (function(scope) {\n  // Check the theme that is currently applied.\n  scope.darkMode = document.documentElement.classList.contains(\"room-dark\");\n\n  scope.toggleDarkMode = function() {\n    // Change true to false, or false to true.\n    scope.darkMode = !scope.darkMode;\n\n    // Add or remove the class that activates the dark colours.\n    document.documentElement.classList.toggle(\"room-dark\", scope.darkMode);\n\n    // Save the choice for the next time this browser opens the dashboard.\n    try {\n      localStorage.setItem(\n        \"roomMonitorDarkMode\",\n        scope.darkMode ? \"on\" : \"off\"\n      );\n    } catch (error) {\n      console.log(\"Could not save the theme setting.\");\n    }\n  };\n})(scope);\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 390,
+        "y": 680,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5226e8c831bc9b9e",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "4a1ca5fa1b718389",
+        "name": "Custom temperature history",
+        "order": 2,
+        "width": "6",
+        "height": "5",
+        "format": "<div class=\"room-chart\">\n  <div class=\"room-chart-title\">Temperature history</div>\n\n  <div class=\"room-chart-empty\" ng-if=\"chartPoints.length === 0\">\n    Waiting for temperature readings…\n  </div>\n\n  <svg\n    ng-if=\"chartPoints.length > 0\"\n    viewBox=\"0 0 360 200\"\n    class=\"room-chart-svg\"\n    role=\"img\"\n    aria-label=\"Recent temperature history\">\n\n    <!-- Horizontal grid lines -->\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"20\" x2=\"345\" y2=\"20\"></line>\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"90\" x2=\"345\" y2=\"90\"></line>\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"160\" x2=\"345\" y2=\"160\"></line>\n\n    <!-- Temperature labels -->\n    <text class=\"room-chart-label\" x=\"42\" y=\"24\" text-anchor=\"end\">\n      {{chartMax | number:1}}°\n    </text>\n\n    <text class=\"room-chart-label\" x=\"42\" y=\"94\" text-anchor=\"end\">\n      {{(chartMax + chartMin) / 2 | number:1}}°\n    </text>\n\n    <text class=\"room-chart-label\" x=\"42\" y=\"164\" text-anchor=\"end\">\n      {{chartMin | number:1}}°\n    </text>\n\n    <!-- Temperature line -->\n    <polyline\n      class=\"room-chart-line\"\n      ng-attr-points=\"{{chartLine}}\">\n    </polyline>\n\n    <!-- Time labels -->\n    <text class=\"room-chart-label\" x=\"48\" y=\"185\">\n      {{firstTime}}\n    </text>\n\n    <text class=\"room-chart-label\" x=\"345\" y=\"185\" text-anchor=\"end\">\n      {{lastTime}}\n    </text>\n  </svg>\n\n  <div class=\"room-chart-note\">Latest 180 readings</div>\n</div>\n\n<script>\n(function(scope) {\n  // Readings are stored only while this dashboard widget is open.\n  scope.chartPoints = [];\n\n  scope.$watch(\"msg\", function(msg) {\n    if (!msg || typeof msg.payload !== \"number\" ||\n        !Number.isFinite(msg.payload)) {\n      return;\n    }\n\n    scope.chartPoints.push({\n      value: msg.payload,\n      time: Date.now()\n    });\n\n    // Keep only the most recent 180 readings.\n    if (scope.chartPoints.length > 180) {\n      scope.chartPoints.shift();\n    }\n\n    updateChart();\n  });\n\n  function updateChart() {\n    var points = scope.chartPoints;\n    var values = points.map(function(point) {\n      return point.value;\n    });\n\n    var lowest = Math.min.apply(null, values);\n    var highest = Math.max.apply(null, values);\n\n    // Keep the scale readable when temperatures are similar.\n    var centre = (lowest + highest) / 2;\n    var range = Math.max(highest - lowest, 1);\n\n    scope.chartMin = centre - range / 2 - 0.2;\n    scope.chartMax = centre + range / 2 + 0.2;\n\n    scope.chartLine = points.map(function(point, index) {\n      var x = points.length === 1\n        ? 48\n        : 48 + index * 297 / (points.length - 1);\n\n      var y = 160 -\n        (point.value - scope.chartMin) /\n        (scope.chartMax - scope.chartMin) * 140;\n\n      return x.toFixed(1) + \",\" + y.toFixed(1);\n    }).join(\" \");\n\n    scope.firstTime = formatTime(points[0].time);\n    scope.lastTime = formatTime(points[points.length - 1].time);\n  }\n\n  function formatTime(timestamp) {\n    return new Date(timestamp).toLocaleTimeString([], {\n      hour: \"2-digit\",\n      minute: \"2-digit\"\n    });\n  }\n})(scope);\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 900,
+        "y": 60,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "08db2fe5dae04d79",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "88f7238b80ff71a7",
+        "name": "Custom light history",
+        "order": 2,
+        "width": "6",
+        "height": "5",
+        "format": "<div class=\"room-chart\">\n  <div class=\"room-chart-title\">Light history</div>\n\n  <div class=\"room-chart-empty\" ng-if=\"chartPoints.length === 0\">\n    Waiting for Light readings…\n  </div>\n\n  <svg\n    ng-if=\"chartPoints.length > 0\"\n    viewBox=\"0 0 360 200\"\n    class=\"room-chart-svg\"\n    role=\"img\"\n    aria-label=\"Recent Light history\">\n\n    <!-- Horizontal grid lines -->\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"20\" x2=\"345\" y2=\"20\"></line>\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"90\" x2=\"345\" y2=\"90\"></line>\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"160\" x2=\"345\" y2=\"160\"></line>\n\n    <!-- Light labels -->\n    <text class=\"room-chart-label\" x=\"42\" y=\"24\" text-anchor=\"end\">\n      {{chartMax | number:1}}%\n    </text>\n\n    <text class=\"room-chart-label\" x=\"42\" y=\"94\" text-anchor=\"end\">\n      {{(chartMax + chartMin) / 2 | number:1}}%\n    </text>\n\n    <text class=\"room-chart-label\" x=\"42\" y=\"164\" text-anchor=\"end\">\n      {{chartMin | number:1}}%\n    </text>\n\n    <!-- Light line -->\n    <polyline\n      class=\"room-chart-line\"\n      ng-attr-points=\"{{chartLine}}\">\n    </polyline>\n\n    <!-- Time labels -->\n    <text class=\"room-chart-label\" x=\"48\" y=\"185\">\n      {{firstTime}}\n    </text>\n\n    <text class=\"room-chart-label\" x=\"345\" y=\"185\" text-anchor=\"end\">\n      {{lastTime}}\n    </text>\n  </svg>\n\n  <div class=\"room-chart-note\">Latest 180 readings</div>\n</div>\n\n<script>\n(function(scope) {\n  // Readings are stored only while this dashboard widget is open.\n  scope.chartPoints = [];\n\n  scope.$watch(\"msg\", function(msg) {\n    if (!msg || typeof msg.payload !== \"number\" ||\n        !Number.isFinite(msg.payload)) {\n      return;\n    }\n\n    scope.chartPoints.push({\n      value: msg.payload,\n      time: Date.now()\n    });\n\n    // Keep only the most recent 180 readings.\n    if (scope.chartPoints.length > 180) {\n      scope.chartPoints.shift();\n    }\n\n    updateChart();\n  });\n\n  function updateChart() {\n    var points = scope.chartPoints;\n    var values = points.map(function(point) {\n      return point.value;\n    });\n\n    var lowest = Math.min.apply(null, values);\n    var highest = Math.max.apply(null, values);\n\n    // Keep the scale readable when light levels are similar.\n    var centre = (lowest + highest) / 2;\n    var range = Math.max(highest - lowest, 1);\n\n    scope.chartMin = centre - range / 2 - 0.2;\n    scope.chartMax = centre + range / 2 + 0.2;\n\n    scope.chartLine = points.map(function(point, index) {\n      var x = points.length === 1\n        ? 48\n        : 48 + index * 297 / (points.length - 1);\n\n      var y = 160 -\n        (point.value - scope.chartMin) /\n        (scope.chartMax - scope.chartMin) * 140;\n\n      return x.toFixed(1) + \",\" + y.toFixed(1);\n    }).join(\" \");\n\n    scope.firstTime = formatTime(points[0].time);\n    scope.lastTime = formatTime(points[points.length - 1].time);\n  }\n\n  function formatTime(timestamp) {\n    return new Date(timestamp).toLocaleTimeString([], {\n      hour: \"2-digit\",\n      minute: \"2-digit\"\n    });\n  }\n})(scope);\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 870,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "54eae3157035f834",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "0991f947ec4a3308",
+        "name": "Custom humidity history",
+        "order": 2,
+        "width": "6",
+        "height": "5",
+        "format": "<div class=\"room-chart\">\n  <div class=\"room-chart-title\">Humidity history</div>\n\n  <div class=\"room-chart-empty\" ng-if=\"chartPoints.length === 0\">\n    Waiting for humidity readings…\n  </div>\n\n  <svg\n    ng-if=\"chartPoints.length > 0\"\n    viewBox=\"0 0 360 200\"\n    class=\"room-chart-svg\"\n    role=\"img\"\n    aria-label=\"Recent humidity history\">\n\n    <!-- Horizontal grid lines -->\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"20\" x2=\"345\" y2=\"20\"></line>\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"90\" x2=\"345\" y2=\"90\"></line>\n    <line class=\"room-chart-grid\" x1=\"48\" y1=\"160\" x2=\"345\" y2=\"160\"></line>\n\n    <!-- Humidity labels -->\n    <text class=\"room-chart-label\" x=\"42\" y=\"24\" text-anchor=\"end\">\n      {{chartMax | number:1}}%\n    </text>\n\n    <text class=\"room-chart-label\" x=\"42\" y=\"94\" text-anchor=\"end\">\n      {{(chartMax + chartMin) / 2 | number:1}}%\n    </text>\n\n    <text class=\"room-chart-label\" x=\"42\" y=\"164\" text-anchor=\"end\">\n      {{chartMin | number:1}}%\n    </text>\n\n    <!-- Humidity line -->\n    <polyline\n      class=\"room-chart-line\"\n      ng-attr-points=\"{{chartLine}}\">\n    </polyline>\n\n    <!-- Time labels -->\n    <text class=\"room-chart-label\" x=\"48\" y=\"185\">\n      {{firstTime}}\n    </text>\n\n    <text class=\"room-chart-label\" x=\"345\" y=\"185\" text-anchor=\"end\">\n      {{lastTime}}\n    </text>\n  </svg>\n\n  <div class=\"room-chart-note\">Latest 180 readings</div>\n</div>\n\n<script>\n(function(scope) {\n  // Readings are stored only while this dashboard widget is open.\n  scope.chartPoints = [];\n\n  scope.$watch(\"msg\", function(msg) {\n    if (!msg || typeof msg.payload !== \"number\" ||\n        !Number.isFinite(msg.payload)) {\n      return;\n    }\n\n    scope.chartPoints.push({\n      value: msg.payload,\n      time: Date.now()\n    });\n\n    // Keep only the most recent 180 readings.\n    if (scope.chartPoints.length > 180) {\n      scope.chartPoints.shift();\n    }\n\n    updateChart();\n  });\n\n  function updateChart() {\n    var points = scope.chartPoints;\n    var values = points.map(function(point) {\n      return point.value;\n    });\n\n    var lowest = Math.min.apply(null, values);\n    var highest = Math.max.apply(null, values);\n\n    // Keep the scale readable when humidities are similar.\n    var centre = (lowest + highest) / 2;\n    var range = Math.max(highest - lowest, 1);\n\n    scope.chartMin = centre - range / 2 - 0.2;\n    scope.chartMax = centre + range / 2 + 0.2;\n\n    scope.chartLine = points.map(function(point, index) {\n      var x = points.length === 1\n        ? 48\n        : 48 + index * 297 / (points.length - 1);\n\n      var y = 160 -\n        (point.value - scope.chartMin) /\n        (scope.chartMax - scope.chartMin) * 140;\n\n      return x.toFixed(1) + \",\" + y.toFixed(1);\n    }).join(\" \");\n\n    scope.firstTime = formatTime(points[0].time);\n    scope.lastTime = formatTime(points[points.length - 1].time);\n  }\n\n  function formatTime(timestamp) {\n    return new Date(timestamp).toLocaleTimeString([], {\n      hour: \"2-digit\",\n      minute: \"2-digit\"\n    });\n  }\n})(scope);\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 890,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8ae8310b465448fb",
+        "type": "ui_template",
+        "z": "cb300b9dca6734ad",
+        "group": "f1554e2261411b06",
+        "name": "Alarm on/off",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "format": "<div class=\"room-theme-control\">\n  <span>Alarm</span>\n\n  <button\n    type=\"button\"\n    ng-click=\"toggleAlarm()\"\n    ng-disabled=\"alarmEnabled === null\">\n    {{ alarmEnabled === null ? \"Waiting…\" : (alarmEnabled ? \"On\" : \"Off\") }}\n  </button>\n</div>\n\n<script>\n  (function(scope) {\n  // Wait for the first alarm status from the Arduino.\n  scope.alarmEnabled = null;\n\n  // Update the button when the Arduino reports its state.\n  // This also handles changes made with the IR remote.\n  scope.$watch(\"msg\", function(msg) {\n    if (!msg) return;\n\n    if (msg.payload === \"Enabled\") {\n      scope.alarmEnabled = true;\n    } else if (msg.payload === \"Disabled\") {\n      scope.alarmEnabled = false;\n    }\n  });\n\n  scope.toggleAlarm = function() {\n    if (scope.alarmEnabled === null) return;\n\n    // Change the button immediately.\n    scope.alarmEnabled = !scope.alarmEnabled;\n\n    // Send the new state to the Arduino.\n    scope.send({\n      payload: scope.alarmEnabled ? \"A:1\" : \"A:0\"\n    });\n  };\n})(scope);\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 570,
+        "y": 680,
+        "wires": [
+            [
+                "6378a6efba47a64c"
+            ]
+        ]
+    },
+    {
+        "id": "6378a6efba47a64c",
+        "type": "function",
+        "z": "cb300b9dca6734ad",
+        "name": "Prepare alarm command",
+        "func": "// Only allow the two expected alarm commands.\nif (msg.payload !== \"A:1\" && msg.payload !== \"A:0\") {\n    return null;\n}\n\n// Mark the end of the command for Arduino.\nmsg.payload = msg.payload + \"\\n\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 810,
+        "y": 680,
+        "wires": [
+            [
+                "dc982c73a4896117"
+            ]
+        ]
+    },
+    {
+        "id": "2fe29fc15f14500d",
+        "type": "debug",
+        "z": "cb300b9dca6734ad",
+        "name": "Alarm status",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 250,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "516f687351d10d39",
+        "type": "debug",
+        "z": "cb300b9dca6734ad",
+        "name": "Raw arduino output",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 310,
+        "y": 560,
         "wires": []
     },
     {
@@ -442,11 +581,33 @@
         "className": ""
     },
     {
-        "id": "badeaa7c1c7ebdc0",
+        "id": "3c0906b378a29704",
         "type": "ui_group",
-        "name": "Default",
+        "name": "Temperature alarm threshold",
         "tab": "a9670c4e6e54c01a",
-        "order": 2,
+        "order": 1,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "140cd62991a00e68",
+        "type": "ui_group",
+        "name": "Appearance",
+        "tab": "a9670c4e6e54c01a",
+        "order": 3,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "f1554e2261411b06",
+        "type": "ui_group",
+        "name": "Toggle alarm",
+        "tab": "a9670c4e6e54c01a",
+        "order": 4,
         "disp": true,
         "width": 6,
         "collapse": false,
@@ -469,7 +630,7 @@
         "hidden": false
     },
     {
-        "id": "0fb0e296cb900eae",
+        "id": "f79109c4872bd85c",
         "type": "global-config",
         "env": [],
         "modules": {
