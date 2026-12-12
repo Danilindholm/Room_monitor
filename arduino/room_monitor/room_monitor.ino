@@ -1,5 +1,6 @@
 #include <DHT.h>
 #include <IRremote.hpp>
+#include <stdlib.h>
 #define DHTPIN 2
 #define DHTTYPE DHT11
 #define LIGHTPIN A0
@@ -164,7 +165,7 @@ void processSerialCommand(char command[]) {
   }
 
   char *endPointer;
-  float newThreshold = strtof(command + 2, &endPointer);
+  float newThreshold = strtod(command + 2, &endPointer);
 
   // Reject empty values, extra characters and values outside the slider range.
   if (endPointer == command + 2 ||
