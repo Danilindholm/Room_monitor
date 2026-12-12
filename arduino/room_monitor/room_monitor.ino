@@ -171,7 +171,7 @@ void processSerialCommand(char command[]) {
   if (endPointer == command + 2 ||
       *endPointer != '\0' ||
       isnan(newThreshold) ||
-      newThreshold < 15 ||
+      newThreshold < 10 ||
       newThreshold > 40) {
     return;
   }
