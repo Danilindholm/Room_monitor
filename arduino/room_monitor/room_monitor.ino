@@ -1,6 +1,7 @@
 #include <DHT.h>
 #include <IRremote.hpp>
 #include <stdlib.h>
+#include <string.h>
 #define DHTPIN 2
 #define DHTTYPE DHT11
 #define LIGHTPIN A0
@@ -160,6 +161,21 @@ void checkSerialCommands() {
 
 // Accept commands such as T:27
 void processSerialCommand(char command[]) {
+  // Enable the alarm when Node-RED sends A:1.
+  if (strcmp(command, "A:1") == 0) {
+    buzzerEnabled = true;
+    updateBuzzer();
+    return;
+  }
+
+  // Disable the alarm when Node-RED sends A:0.
+  if (strcmp(command, "A:0") == 0) {
+    buzzerEnabled = false;
+    updateBuzzer();
+    return;
+  }
+
+  // Continue only if this is a temperature command.
   if (command[0] != 'T' || command[1] != ':') {
     return;
   }
@@ -167,7 +183,7 @@ void processSerialCommand(char command[]) {
   char *endPointer;
   float newThreshold = strtod(command + 2, &endPointer);
 
-  // Reject empty values, extra characters and values outside the slider range.
+  // Reject invalid thresholds.
   if (endPointer == command + 2 ||
       *endPointer != '\0' ||
       isnan(newThreshold) ||
