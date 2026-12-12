@@ -55,7 +55,7 @@
         "type": "function",
         "z": "cb300b9dca6734ad",
         "name": "Validate and split readings",
-        "func": "const message = String(msg.payload).trim();\n\nconst pattern = /^\\{\"temperature\":-?\\d+(\\.\\d+)?,\"humidity\":\\d+(\\.\\d+)?,\"lightRaw\":\\d+,\"lightPercent\":\\d+(\\.\\d+)?,\"alarmEnabled\":(true|false),\"buzzerSounding\":(true|false),\"threshold\":\\d+(\\.\\d+)?\\}$/;\n\nif (!pattern.test(message)) {\n    // Ignore messages that don't match the expected format.\n    return null;\n}\n\nlet data;\n\ntry {\n    data = JSON.parse(String(msg.payload).trim());\n} catch (error) {\n    // Ignore messages that aren't valid JSON.\n    return null;\n}\n\n// Check that every expected field has the correct type.\nif (\n    data === null ||\n    typeof data !== \"object\" ||\n    Array.isArray(data) ||\n    !Number.isFinite(data.temperature) ||\n    !Number.isFinite(data.humidity) ||\n    !Number.isInteger(data.lightRaw) ||\n    !Number.isFinite(data.lightPercent) ||\n    typeof data.alarmEnabled !== \"boolean\" ||\n    typeof data.buzzerSounding !== \"boolean\" ||\n    !Number.isFinite(data.threshold)\n) {\n    return null;\n}\n\n// Reject values outside the expected ranges.\nif (\n    data.temperature < 0 || data.temperature > 50 ||\n    data.humidity < 0 || data.humidity > 100 ||\n    data.lightRaw < 0 || data.lightRaw > 1023 ||\n    data.lightPercent < 0 || data.lightPercent > 100 ||\n    data.threshold < 15 || data.threshold > 40\n) {\n    return null;\n}\n\n// Keep track of the lowest and highest valid temperature\n// since Node-RED started or this function was redeployed.\nlet minimum = context.get(\"minimum\");\nlet maximum = context.get(\"maximum\");\n\nif (minimum === undefined || data.temperature < minimum) {\n    minimum = data.temperature;\n}\n\nif (maximum === undefined || data.temperature > maximum) {\n    maximum = data.temperature;\n}\n\ncontext.set(\"minimum\", minimum);\ncontext.set(\"maximum\", maximum);\n\nlet alarmStatus = data.alarmEnabled\n    ? \"Enabled\"\n    : \"Disabled\";\n\nlet temperatureAlert = data.temperature > data.threshold\n    ? \"⚠ Temperature above threshold\"\n    : \"Temperature below threshold\";\n\nlet buzzerStatus = data.buzzerSounding\n    ? \"ON — sounding\"\n    : \"OFF — not sounding\";\n\nreturn [\n    { payload: data.temperature, topic: \"Temperature\" },\n    { payload: data.humidity, topic: \"Humidity\" },\n    { payload: data.lightPercent, topic: \"Light\" },\n    { payload: data.lightRaw },\n    { payload: alarmStatus },\n    { payload: buzzerStatus + \" | \" + temperatureAlert },\n    { payload: minimum },\n    { payload: maximum },\n    { payload: data.threshold }\n];",
+        "func": "const message = String(msg.payload).trim();\n\nconst pattern = /^\\{\"temperature\":-?\\d+(\\.\\d+)?,\"humidity\":\\d+(\\.\\d+)?,\"lightRaw\":\\d+,\"lightPercent\":\\d+(\\.\\d+)?,\"alarmEnabled\":(true|false),\"buzzerSounding\":(true|false),\"threshold\":\\d+(\\.\\d+)?\\}$/;\n\nif (!pattern.test(message)) {\n    // Ignore messages that don't match the expected format.\n    return null;\n}\n\nlet data;\n\ntry {\n    data = JSON.parse(String(msg.payload).trim());\n} catch (error) {\n    // Ignore messages that aren't valid JSON.\n    return null;\n}\n\n// Check that every expected field has the correct type.\nif (\n    data === null ||\n    typeof data !== \"object\" ||\n    Array.isArray(data) ||\n    !Number.isFinite(data.temperature) ||\n    !Number.isFinite(data.humidity) ||\n    !Number.isInteger(data.lightRaw) ||\n    !Number.isFinite(data.lightPercent) ||\n    typeof data.alarmEnabled !== \"boolean\" ||\n    typeof data.buzzerSounding !== \"boolean\" ||\n    !Number.isFinite(data.threshold)\n) {\n    return null;\n}\n\n// Reject values outside the expected ranges.\nif (\n    data.temperature < 0 || data.temperature > 50 ||\n    data.humidity < 0 || data.humidity > 100 ||\n    data.lightRaw < 0 || data.lightRaw > 1023 ||\n    data.lightPercent < 0 || data.lightPercent > 100 ||\n    data.threshold < 10 || data.threshold > 40\n) {\n    return null;\n}\n\n// Keep track of the lowest and highest valid temperature\n// since Node-RED started or this function was redeployed.\nlet minimum = context.get(\"minimum\");\nlet maximum = context.get(\"maximum\");\n\nif (minimum === undefined || data.temperature < minimum) {\n    minimum = data.temperature;\n}\n\nif (maximum === undefined || data.temperature > maximum) {\n    maximum = data.temperature;\n}\n\ncontext.set(\"minimum\", minimum);\ncontext.set(\"maximum\", maximum);\n\nlet alarmStatus = data.alarmEnabled\n    ? \"Enabled\"\n    : \"Disabled\";\n\nlet temperatureAlert = data.temperature > data.threshold\n    ? \"⚠ Temperature above threshold\"\n    : \"Temperature below threshold\";\n\nlet buzzerStatus = data.buzzerSounding\n    ? \"ON — sounding\"\n    : \"OFF — not sounding\";\n\nreturn [\n    { payload: data.temperature, topic: \"Temperature\" },\n    { payload: data.humidity, topic: \"Humidity\" },\n    { payload: data.lightPercent, topic: \"Light\" },\n    { payload: data.lightRaw },\n    { payload: alarmStatus },\n    { payload: buzzerStatus + \" | \" + temperatureAlert },\n    { payload: minimum },\n    { payload: maximum },\n    { payload: data.threshold }\n];",
         "outputs": 9,
         "timeout": 0,
         "noerr": 0,
@@ -95,7 +95,8 @@
                 "e6fb2e8993f1de79"
             ],
             [
-                "18ee2beb14db2944"
+                "18ee2beb14db2944",
+                "9b230de4d989e169"
             ]
         ]
     },
@@ -320,7 +321,7 @@
         "order": 3,
         "width": 0,
         "height": 0,
-        "format": "<div class=\"temperature-control\">\n  <div class=\"temperature-title\">Alarm temperature</div>\n\n  <div class=\"slider-row\">\n    <span>10 °C</span>\n\n    <input\n      type=\"range\"\n      min=\"10\"\n      max=\"40\"\n      step=\"1\"\n      ng-model=\"selectedTemperature\"\n      ng-init=\"selectedTemperature = 27\"\n      ng-change=\"send({payload: selectedTemperature})\"\n    >\n\n    <span>40 °C</span>\n  </div>\n\n  <div class=\"selected-value\">\n    Selected: {{selectedTemperature}} °C\n  </div>\n</div>\n",
+        "format": "<div class=\"temperature-control\">\n  <div class=\"temperature-title\">Alarm temperature</div>\n\n  <div class=\"slider-row\">\n    <span>10 °C</span>\n\n    <input\n      type=\"range\"\n      min=\"10\"\n      max=\"40\"\n      step=\"1\"\n      ng-model=\"selectedTemperature\"\n      ng-change=\"send({payload: selectedTemperature})\"\n    >\n\n    <span>40 °C</span>\n  </div>\n\n  <div class=\"selected-value\">\n    Selected: {{selectedTemperature}} °C\n  </div>\n</div>\n<script>\n  (function(scope) {\n  scope.$watch(\"msg.payload\", function(threshold) {\n    if (typeof threshold === \"number\" && Number.isFinite(threshold)) {\n      scope.selectedTemperature = threshold;\n    }\n  });\n})(scope);\n</script>\n",
         "storeOutMessages": true,
         "fwdInMessages": true,
         "resendOnRefresh": true,
@@ -630,7 +631,7 @@
         "hidden": false
     },
     {
-        "id": "f79109c4872bd85c",
+        "id": "ea7c5985da241162",
         "type": "global-config",
         "env": [],
         "modules": {
