@@ -1,7 +1,5 @@
 #include <DHT.h>
 #include <IRremote.hpp>
-#include <stdlib.h>
-#include <string.h>
 #define DHTPIN 2
 #define DHTTYPE DHT11
 #define LIGHTPIN A0
@@ -22,11 +20,6 @@ float lightPercent = 0;
 float temperatureThreshold = 27.0;
 bool buzzerEnabled = true;
 bool buzzerSounding = false;
-
-// Holds an incoming threshold command from Node-RED.
-char serialBuffer[32];
-byte serialIndex = 0;
-bool serialOverflow = false;
 
 //Initializing
 void setup() {
@@ -135,60 +128,52 @@ void printReadings() {
 
 // Receive commands without waiting for a complete line.
 void checkSerialCommands() {
-  while (Serial.available() > 0) {
-    char incoming = Serial.read();
+  // Check whether a message from Node-RED is available.
+  if (Serial.available() > 0) {
 
-    if (incoming == '\n') {
-      if (!serialOverflow) {
-        serialBuffer[serialIndex] = '\0';
-        processSerialCommand(serialBuffer);
-      }
+    // Read text until the newline that marks the end.
+    String command = Serial.readStringUntil('\n');
 
-      serialIndex = 0;
-      serialOverflow = false;
-    }
-    else if (incoming != '\r') {
-      if (serialIndex < sizeof(serialBuffer) - 1 && !serialOverflow) {
-        serialBuffer[serialIndex++] = incoming;
-      }
-      else {
-        // Ignore a command that is too long.
-        serialOverflow = true;
-      }
-    }
+    // Remove spaces and line-ending characters around the command.
+    command.trim();
+
+    // Pass the command to the processing function.
+    processSerialCommand(command);
   }
 }
 
-// Accept commands such as T:27
-void processSerialCommand(char command[]) {
-  // Enable the alarm when Node-RED sends A:1.
-  if (strcmp(command, "A:1") == 0) {
+void processSerialCommand(String command) {
+  // Enable the alarm.
+  if (command == "A:1") {
     buzzerEnabled = true;
     updateBuzzer();
     return;
   }
 
-  // Disable the alarm when Node-RED sends A:0.
-  if (strcmp(command, "A:0") == 0) {
+  // Disable the alarm.
+  if (command == "A:0") {
     buzzerEnabled = false;
     updateBuzzer();
     return;
   }
 
-  // Continue only if this is a temperature command.
-  if (command[0] != 'T' || command[1] != ':') {
+  // A threshold command must contain exactly four characters,
+  // for example: T:27
+  if (command.length() != 4 ||
+      command[0] != 'T' ||
+      command[1] != ':' ||
+      command[2] < '0' || command[2] > '9' ||
+      command[3] < '0' || command[3] > '9') {
     return;
   }
 
-  char *endPointer;
-  float newThreshold = strtod(command + 2, &endPointer);
+  // Convert the two digit characters into a number.
+  int newThreshold =
+    (command[2] - '0') * 10 +
+    (command[3] - '0');
 
-  // Reject invalid thresholds.
-  if (endPointer == command + 2 ||
-      *endPointer != '\0' ||
-      isnan(newThreshold) ||
-      newThreshold < 10 ||
-      newThreshold > 40) {
+  // Accept only temperatures from 10 to 40 °C.
+  if (newThreshold < 10 || newThreshold > 40) {
     return;
   }
 
