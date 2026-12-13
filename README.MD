@@ -69,7 +69,7 @@ succeeded in that aspect as this is a tool I'd use daily.
 
 If I did this project again I'd try to improve the communication delay if possible and look up information about web design so I can improve it.
 
-# Bibliography
+# Sources and tools
 - ChatGPT: used to help debug compilation errors, develop and get ideas for parts of the Arduino code, Node-RED flow, validation and custom dashboard widgets.
 - https://arduino-irremote.github.io/Arduino-IRremote/
 - https://docs.arduino.cc/language-reference/#functions
