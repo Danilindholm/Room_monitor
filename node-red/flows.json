@@ -55,7 +55,7 @@
         "type": "function",
         "z": "cb300b9dca6734ad",
         "name": "Validate and split readings",
-        "func": "// Reset the saved temperature minimum and maximum.\nif (msg.topic === \"resetStatistics\") {\n    context.set(\"minimum\", undefined);\n    context.set(\"maximum\", undefined);\n    context.set(\"minimumTime\", undefined);\n    context.set(\"maximumTime\", undefined);\n\n    // Tell the two dashboard text widgets that the values were reset.\n    return [\n        null,\n        null,\n        null,\n        null,\n        null,\n        null,\n        { payload: \"Waiting for a reading…\" },\n        { payload: \"Waiting for a reading…\" },\n        null\n    ];\n}\n\nconst message = String(msg.payload).trim();\n\nconst pattern = /^\\{\"temperature\":-?\\d+(\\.\\d+)?,\"humidity\":\\d+(\\.\\d+)?,\"lightRaw\":\\d+,\"lightPercent\":\\d+(\\.\\d+)?,\"alarmEnabled\":(true|false),\"buzzerSounding\":(true|false),\"threshold\":\\d+(\\.\\d+)?\\}$/;\n\nif (!pattern.test(message)) {\n    // Ignore messages that don't match the expected format.\n    return null;\n}\n\nlet data;\n\ntry {\n    data = JSON.parse(String(msg.payload).trim());\n} catch (error) {\n    // Ignore messages that aren't valid JSON.\n    return null;\n}\n\n// Check that every expected field has the correct type.\nif (\n    data === null ||\n    typeof data !== \"object\" ||\n    Array.isArray(data) ||\n    !Number.isFinite(data.temperature) ||\n    !Number.isFinite(data.humidity) ||\n    !Number.isInteger(data.lightRaw) ||\n    !Number.isFinite(data.lightPercent) ||\n    typeof data.alarmEnabled !== \"boolean\" ||\n    typeof data.buzzerSounding !== \"boolean\" ||\n    !Number.isFinite(data.threshold)\n) {\n    return null;\n}\n\n// Reject values outside the expected ranges.\nif (\n    data.temperature < 0 || data.temperature > 50 ||\n    data.humidity < 0 || data.humidity > 100 ||\n    data.lightRaw < 0 || data.lightRaw > 1023 ||\n    data.lightPercent < 0 || data.lightPercent > 100 ||\n    data.threshold < 10 || data.threshold > 40\n) {\n    return null;\n}\n\n// Keep track of the lowest and highest valid temperature\n// since Node-RED started or this function was redeployed.\nlet minimum = context.get(\"minimum\");\nlet maximum = context.get(\"maximum\");\nlet minimumTime = context.get(\"minimumTime\");\nlet maximumTime = context.get(\"maximumTime\");\n\n// Time when Node-RED received this reading.\nlet currentTime = new Date().toLocaleString();\n\n// Save a new minimum and the time it was reached.\nif (minimum === undefined || data.temperature < minimum) {\n    minimum = data.temperature;\n    minimumTime = currentTime;\n}\n\n// Save a new maximum and the time it was reached.\nif (maximum === undefined || data.temperature > maximum) {\n    maximum = data.temperature;\n    maximumTime = currentTime;\n}\n\ncontext.set(\"minimum\", minimum);\ncontext.set(\"maximum\", maximum);\ncontext.set(\"minimumTime\", minimumTime);\ncontext.set(\"maximumTime\", maximumTime);\n\nlet alarmStatus = data.alarmEnabled\n    ? \"Enabled\"\n    : \"Disabled\";\n\nlet temperatureAlert = data.temperature > data.threshold\n    ? \"⚠ Temperature above threshold\"\n    : \"Temperature below threshold\";\n\nlet buzzerStatus = data.buzzerSounding\n    ? \"ON — sounding\"\n    : \"OFF — not sounding\";\n\nreturn [\n    { payload: data.temperature, topic: \"Temperature\" },\n    { payload: data.humidity, topic: \"Humidity\" },\n    { payload: data.lightPercent, topic: \"Light\" },\n    { payload: data.lightRaw },\n    { payload: alarmStatus },\n    { payload: buzzerStatus + \" | \" + temperatureAlert },\n    { payload: minimum + \" °C — \" + minimumTime },\n    { payload: maximum + \" °C — \" + maximumTime },\n    { payload: data.threshold }\n];",
+        "func": "// Reset the saved temperature minimum and maximum.\nif (msg.topic === \"resetStatistics\") {\n    context.set(\"minimum\", undefined);\n    context.set(\"maximum\", undefined);\n    context.set(\"minimumTime\", undefined);\n    context.set(\"maximumTime\", undefined);\n\n    // Update the two dashboard text widgets.\n    return [\n        null,\n        null,\n        null,\n        null,\n        null,\n        null,\n        { payload: \"Waiting for a reading…\" },\n        { payload: \"Waiting for a reading…\" },\n        null\n    ];\n}\n\n// Get the incoming serial message as text.\nconst message = String(msg.payload).trim();\n\n// Check that the message has the expected fields and format.\nconst pattern = /^\\{\"temperature\":-?\\d+(\\.\\d+)?,\"humidity\":\\d+(\\.\\d+)?,\"lightRaw\":\\d+,\"lightPercent\":\\d+(\\.\\d+)?,\"alarmEnabled\":(true|false),\"buzzerSounding\":(true|false),\"threshold\":\\d+(\\.\\d+)?\\}$/;\n\nif (!pattern.test(message)) {\n    // Ignore messages that don't match the expected format.\n    return null;\n}\n\n// Convert the JSON text into a JavaScript object.\nlet data;\n\ntry {\n    data = JSON.parse(message);\n} catch (error) {\n    // Ignore text that isn't valid JSON.\n    return null;\n}\n\n// Reject values outside the expected ranges.\nif (\n    data.temperature < 0 || data.temperature > 50 ||\n    data.humidity < 0 || data.humidity > 100 ||\n    data.lightRaw < 0 || data.lightRaw > 1023 ||\n    data.lightPercent < 0 || data.lightPercent > 100 ||\n    data.threshold < 10 || data.threshold > 40\n) {\n    return null;\n}\n\n// Retrieve the saved minimum, maximum and timestamps.\nlet minimum = context.get(\"minimum\");\nlet maximum = context.get(\"maximum\");\nlet minimumTime = context.get(\"minimumTime\");\nlet maximumTime = context.get(\"maximumTime\");\n\n// Time when Node-RED received this reading.\nlet currentTime = new Date().toLocaleString();\n\nif (minimum === undefined || data.temperature < minimum) {\n    minimum = data.temperature;\n    minimumTime = currentTime;\n\n    context.set(\"minimum\", minimum);\n    context.set(\"minimumTime\", minimumTime);\n}\n\nif (maximum === undefined || data.temperature > maximum) {\n    maximum = data.temperature;\n    maximumTime = currentTime;\n\n    context.set(\"maximum\", maximum);\n    context.set(\"maximumTime\", maximumTime);\n}\n\n// Create the text for the alarm and warning widgets.\nlet alarmStatus = data.alarmEnabled\n    ? \"Enabled\"\n    : \"Disabled\";\n\nlet temperatureAlert = data.temperature > data.threshold\n    ? \"⚠ Temperature above threshold\"\n    : \"Temperature below threshold\";\n\nlet buzzerStatus = data.buzzerSounding\n    ? \"ON — sounding\"\n    : \"OFF — not sounding\";\n\n// Send each value through its corresponding output.\nreturn [\n    { payload: data.temperature, topic: \"Temperature\" },\n    { payload: data.humidity, topic: \"Humidity\" },\n    { payload: data.lightPercent, topic: \"Light\" },\n    { payload: data.lightRaw },\n    { payload: alarmStatus },\n    { payload: buzzerStatus + \" | \" + temperatureAlert },\n    { payload: minimum + \" °C — \" + minimumTime },\n    { payload: maximum + \" °C — \" + maximumTime },\n    { payload: data.threshold }\n];",
         "outputs": 9,
         "timeout": 0,
         "noerr": 0,
@@ -372,8 +372,8 @@
         "resendOnRefresh": true,
         "templateScope": "local",
         "className": "",
-        "x": 390,
-        "y": 680,
+        "x": 90,
+        "y": 640,
         "wires": [
             []
         ]
@@ -456,7 +456,7 @@
         "resendOnRefresh": true,
         "templateScope": "local",
         "className": "",
-        "x": 570,
+        "x": 610,
         "y": 680,
         "wires": [
             [
@@ -497,7 +497,7 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 250,
+        "x": 270,
         "y": 480,
         "wires": []
     },
@@ -514,8 +514,8 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 310,
-        "y": 560,
+        "x": 210,
+        "y": 540,
         "wires": []
     },
     {
@@ -798,7 +798,7 @@
         "hidden": false
     },
     {
-        "id": "7368850a3f0b4308",
+        "id": "09ba602a57235216",
         "type": "global-config",
         "env": [],
         "modules": {
