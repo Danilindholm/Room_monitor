@@ -91,7 +91,7 @@ void checkRemote() {
     IrReceiver.resume();
   }
 }
-//checks temperataure and if its currently allowed to make sounds
+//checks if its allowed to make sounds and if temperature is above threshold
 void updateBuzzer() {
   buzzerSounding =
     buzzerEnabled &&
@@ -101,7 +101,7 @@ void updateBuzzer() {
   digitalWrite(BUZZERPIN, buzzerSounding ? HIGH : LOW);
 }
 
-//Prints various values on console to check if everything is working
+
 void printReadings() {
   // Don't send a sensor message if the DHT reading failed.
   if (isnan(temperature) || isnan(humidity)) {
